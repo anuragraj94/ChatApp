@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ChatConnect.Services;
 
-public class GroupService
+public class GroupService : IGroupService
 {
     private readonly AppDbContext _db;
 
@@ -55,6 +55,25 @@ public class GroupService
         return await _db.Users.Where(u => ids.Contains(u.Id)).OrderBy(u => u.Email).ToListAsync();
     }
 
+    public Task<bool> IsAdminAsync(int groupId, int userId) =>
+        _db.Groups.AnyAsync(g => g.Id == groupId && g.CreatorId == userId);
+
+    public async Task AddMembersAsync(int groupId, IEnumerable<int> userIds)
+    {
+        foreach (var uid in userIds.Distinct())
+        {
+            if (!await _db.GroupMembers.AnyAsync(m => m.GroupId == groupId && m.UserId == uid))
+                _db.GroupMembers.Add(new GroupMember { GroupId = groupId, UserId = uid });
+        }
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task RemoveMemberAsync(int groupId, int userId)
+    {
+        var m = await _db.GroupMembers.FirstOrDefaultAsync(x => x.GroupId == groupId && x.UserId == userId);
+        if (m != null) { _db.GroupMembers.Remove(m); await _db.SaveChangesAsync(); }
+    }
+
     public async Task<Message> SaveGroupMessageAsync(int groupId, int senderId, string text)
     {
         var msg = new Message
@@ -89,4 +108,46 @@ public class GroupService
 
     public Task<List<Message>> GetGroupMessagesAsync(int groupId) =>
         _db.Messages.Where(m => m.GroupId == groupId).OrderBy(m => m.SentAt).ToListAsync();
+
+    public async Task<List<Message>> GetGroupMessagesPageAsync(int groupId, int take, int? beforeId = null)
+    {
+        var query = _db.Messages.Where(m => m.GroupId == groupId);
+        if (beforeId is int id) query = query.Where(m => m.Id < id);
+        var page = await query.OrderByDescending(m => m.Id).Take(take).ToListAsync();
+        page.Reverse();
+        return page;
+    }
+
+    public async Task<List<Message>> SearchGroupMessagesAsync(int groupId, string term)
+    {
+        term = term.Trim();
+        if (term.Length == 0) return new();
+        return await _db.Messages
+            .Where(m => m.GroupId == groupId && !m.IsDeleted && m.Text.Contains(term))
+            .OrderBy(m => m.SentAt)
+            .ToListAsync();
+    }
+
+    public async Task<Message?> EditGroupMessageAsync(int messageId, int userId, string text)
+    {
+        var msg = await _db.Messages.FirstOrDefaultAsync(m => m.Id == messageId);
+        if (msg == null || msg.SenderId != userId || msg.IsDeleted || msg.IsSystem) return null;
+        msg.Text = text.Trim();
+        msg.IsEdited = true;
+        msg.EditedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return msg;
+    }
+
+    public async Task<Message?> DeleteGroupMessageAsync(int messageId, int userId)
+    {
+        var msg = await _db.Messages.FirstOrDefaultAsync(m => m.Id == messageId);
+        if (msg == null || msg.SenderId != userId || msg.IsSystem) return null;
+        msg.IsDeleted = true;
+        msg.Text = string.Empty;
+        msg.AttachmentUrl = null;
+        msg.AttachmentName = null;
+        await _db.SaveChangesAsync();
+        return msg;
+    }
 }

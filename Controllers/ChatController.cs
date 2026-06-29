@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using ChatConnect.Models;
 using ChatConnect.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -7,19 +6,16 @@ using Microsoft.AspNetCore.Mvc;
 namespace ChatConnect.Controllers;
 
 [Authorize]
-public class ChatController : Controller
+public class ChatController : AppControllerBase
 {
-    private readonly AuthService _authService;
-    private readonly ChatService _chatService;
+    private readonly IAuthService _authService;
+    private readonly IChatService _chatService;
 
-    public ChatController(AuthService authService, ChatService chatService)
+    public ChatController(IAuthService authService, IChatService chatService)
     {
         _authService = authService;
         _chatService = chatService;
     }
-
-    private int CurrentUserId =>
-        int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     public async Task<IActionResult> Index(int id)
     {
@@ -29,7 +25,8 @@ public class ChatController : Controller
         var other = await _authService.GetByIdAsync(id);
         if (currentUser == null || other == null) return RedirectToAction("Index", "Home");
 
-        var messages = await _chatService.GetConversationAsync(CurrentUserId, id);
+        await _chatService.MarkConversationReadAsync(CurrentUserId, id);
+        var messages = await _chatService.GetConversationPageAsync(CurrentUserId, id, 30);
         ViewBag.Contacts = await _authService.GetOtherUsersAsync(CurrentUserId);
         return View(new ChatViewModel
         {
@@ -37,5 +34,20 @@ public class ChatController : Controller
             OtherUser = other,
             Messages = messages
         });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Older(int id, int beforeId)
+    {
+        var messages = await _chatService.GetConversationPageAsync(CurrentUserId, id, 30, beforeId);
+        return Json(messages);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Search(int id, string term)
+    {
+        if (string.IsNullOrWhiteSpace(term)) return Json(Array.Empty<object>());
+        var messages = await _chatService.SearchConversationAsync(CurrentUserId, id, term);
+        return Json(messages);
     }
 }

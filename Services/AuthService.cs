@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ChatConnect.Services;
 
-public class AuthService
+public class AuthService : IAuthService
 {
     private readonly AppDbContext _db;
 
@@ -22,6 +22,7 @@ public class AuthService
             user = new User
             {
                 Email = email,
+                DisplayName = email.Split('@')[0],
                 CreatedAt = DateTime.UtcNow,
                 LastSeen = DateTime.UtcNow,
                 IsOnline = false
@@ -35,6 +36,22 @@ public class AuthService
     public Task<User?> GetByIdAsync(int id) =>
         _db.Users.FirstOrDefaultAsync(u => u.Id == id);
 
+    public async Task UpdateDisplayNameAsync(int userId, string displayName)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null) return;
+        user.DisplayName = displayName.Trim();
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task UpdateAvatarAsync(int userId, string url)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null) return;
+        user.AvatarUrl = url;
+        await _db.SaveChangesAsync();
+    }
+
     public async Task<List<UserListItem>> GetOtherUsersAsync(int currentUserId)
     {
         return await _db.Users
@@ -44,8 +61,10 @@ public class AuthService
             {
                 Id = u.Id,
                 Email = u.Email,
+                DisplayName = u.DisplayName,
                 IsOnline = u.IsOnline,
-                LastSeen = u.LastSeen
+                LastSeen = u.LastSeen,
+                AvatarUrl = u.AvatarUrl
             })
             .ToListAsync();
     }

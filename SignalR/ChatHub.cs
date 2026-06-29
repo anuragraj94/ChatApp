@@ -9,16 +9,16 @@ namespace ChatConnect.SignalR;
 [Authorize]
 public class ChatHub : Hub
 {
-    private readonly ChatService _chatService;
-    private readonly CallService _callService;
-    private readonly AuthService _authService;
-    private readonly GroupService _groupService;
-    private readonly ConnectionManager _connections;
+    private readonly IChatService _chatService;
+    private readonly ICallService _callService;
+    private readonly IAuthService _authService;
+    private readonly IGroupService _groupService;
+    private readonly IConnectionManager _connections;
     private readonly ILogger<ChatHub> _logger;
 
-    public ChatHub(ChatService chatService, CallService callService,
-                   AuthService authService, GroupService groupService,
-                   ConnectionManager connections, ILogger<ChatHub> logger)
+    public ChatHub(IChatService chatService, ICallService callService,
+                   IAuthService authService, IGroupService groupService,
+                   IConnectionManager connections, ILogger<ChatHub> logger)
     {
         _chatService = chatService;
         _callService = callService;
@@ -91,13 +91,89 @@ public class ChatHub : Hub
         await Clients.Caller.SendAsync("ReceiveMessage", msg);
     }
 
+    public async Task SendReply(int receiverId, string text, int replyToId, string preview)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        if (receiverId <= 0) throw new HubException("Invalid recipient.");
+        text = text.Trim();
+        if (text.Length > 2000) text = text[..2000];
+        var msg = await _chatService.SaveReplyAsync(UserId, receiverId, text, replyToId, preview ?? "");
+        await Clients.User(receiverId.ToString()).SendAsync("ReceiveMessage", msg);
+        await Clients.Caller.SendAsync("ReceiveMessage", msg);
+    }
+
+    public async Task React(int messageId, int otherId, string emoji)
+    {
+        var counts = await _chatService.ToggleReactionAsync(messageId, UserId, emoji);
+        await Clients.User(otherId.ToString()).SendAsync("ReactionUpdated", messageId, counts);
+        await Clients.Caller.SendAsync("ReactionUpdated", messageId, counts);
+    }
+
     public async Task SendAttachment(int receiverId, string type, string text, string? url, string? name)
     {
         if (receiverId <= 0) throw new HubException("Invalid recipient.");
-        if (type is not ("file" or "image" or "contact")) throw new HubException("Invalid attachment type.");
+        if (type is not ("file" or "image" or "contact" or "voice")) throw new HubException("Invalid attachment type.");
         var msg = await _chatService.SaveAttachmentAsync(UserId, receiverId, type, text ?? "", url, name);
         await Clients.User(receiverId.ToString()).SendAsync("ReceiveMessage", msg);
         await Clients.Caller.SendAsync("ReceiveMessage", msg);
+    }
+
+    public async Task ForwardMessage(int messageId, int receiverId)
+    {
+        var msg = await _chatService.ForwardMessageAsync(messageId, UserId, receiverId);
+        if (msg == null) throw new HubException("Cannot forward this message.");
+        await Clients.User(receiverId.ToString()).SendAsync("ReceiveMessage", msg);
+        await Clients.Caller.SendAsync("ReceiveMessage", msg);
+    }
+
+    public async Task PinMessage(int messageId, int otherId)
+    {
+        var pinned = await _chatService.TogglePinAsync(messageId, UserId);
+        await Clients.User(otherId.ToString()).SendAsync("MessagePinned", messageId, pinned);
+        await Clients.Caller.SendAsync("MessagePinned", messageId, pinned);
+    }
+
+    public async Task StarMessage(int messageId)
+    {
+        var starred = await _chatService.ToggleStarAsync(messageId, UserId);
+        await Clients.Caller.SendAsync("MessageStarred", messageId, starred);
+    }
+
+    public async Task MarkDelivered(int otherId)
+    {
+        var ids = await _chatService.MarkDeliveredAsync(UserId, otherId);
+        if (ids.Count > 0)
+            await Clients.User(otherId.ToString()).SendAsync("MessagesDelivered", UserId, ids);
+    }
+
+    // ---- Typing indicator ----
+    public Task Typing(int receiverId, bool isTyping) =>
+        Clients.User(receiverId.ToString()).SendAsync("TypingState", UserId, isTyping);
+
+    // ---- Read receipts ----
+    public async Task MarkRead(int otherId)
+    {
+        var ids = await _chatService.MarkConversationReadAsync(UserId, otherId);
+        if (ids.Count > 0)
+            await Clients.User(otherId.ToString()).SendAsync("MessagesRead", UserId, ids);
+    }
+
+    // ---- Edit / delete ----
+    public async Task EditMessage(int messageId, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        var msg = await _chatService.EditMessageAsync(messageId, UserId, text.Trim());
+        if (msg == null) throw new HubException("You can't edit this message.");
+        await Clients.User(msg.ReceiverId.ToString()).SendAsync("MessageEdited", msg);
+        await Clients.Caller.SendAsync("MessageEdited", msg);
+    }
+
+    public async Task DeleteMessage(int messageId)
+    {
+        var msg = await _chatService.DeleteMessageAsync(messageId, UserId);
+        if (msg == null) throw new HubException("You can't delete this message.");
+        await Clients.User(msg.ReceiverId.ToString()).SendAsync("MessageDeleted", msg.Id);
+        await Clients.Caller.SendAsync("MessageDeleted", msg.Id);
     }
 
     // ---- Call signaling ----
@@ -154,11 +230,32 @@ public class ChatHub : Hub
 
     public async Task SendGroupAttachment(int groupId, string type, string text, string? url, string? name)
     {
-        if (type is not ("file" or "image" or "contact")) throw new HubException("Invalid attachment type.");
+        if (type is not ("file" or "image" or "contact" or "voice")) throw new HubException("Invalid attachment type.");
         if (!await _groupService.IsMemberAsync(groupId, UserId))
             throw new HubException("You are not a member of this group.");
         var msg = await _groupService.SaveGroupAttachmentAsync(groupId, UserId, type, text ?? "", url, name);
         await Clients.Group(GroupName(groupId)).SendAsync("ReceiveGroupMessage", msg, UserEmail);
+    }
+
+    public async Task GroupTyping(int groupId, bool isTyping)
+    {
+        if (!await _groupService.IsMemberAsync(groupId, UserId)) return;
+        await Clients.OthersInGroup(GroupName(groupId)).SendAsync("GroupTypingState", groupId, UserEmail, isTyping);
+    }
+
+    public async Task EditGroupMessage(int groupId, int messageId, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        var msg = await _groupService.EditGroupMessageAsync(messageId, UserId, text.Trim());
+        if (msg == null) throw new HubException("You can't edit this message.");
+        await Clients.Group(GroupName(groupId)).SendAsync("GroupMessageEdited", msg);
+    }
+
+    public async Task DeleteGroupMessage(int groupId, int messageId)
+    {
+        var msg = await _groupService.DeleteGroupMessageAsync(messageId, UserId);
+        if (msg == null) throw new HubException("You can't delete this message.");
+        await Clients.Group(GroupName(groupId)).SendAsync("GroupMessageDeleted", msg.Id);
     }
 
     private static string GroupName(int groupId) => $"group-{groupId}";

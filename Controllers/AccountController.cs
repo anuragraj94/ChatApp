@@ -9,10 +9,10 @@ namespace ChatConnect.Controllers;
 
 public class AccountController : Controller
 {
-    private readonly AuthService _authService;
+    private readonly IAuthService _authService;
     private readonly ILogger<AccountController> _logger;
 
-    public AccountController(AuthService authService, ILogger<AccountController> logger)
+    public AccountController(IAuthService authService, ILogger<AccountController> logger)
     {
         _authService = authService;
         _logger = logger;
@@ -42,7 +42,7 @@ public class AccountController : Controller
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Name, user.Email)
+            new(ClaimTypes.Name, string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email : user.DisplayName)
         };
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         await HttpContext.SignInAsync(

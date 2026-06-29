@@ -5,7 +5,7 @@ namespace ChatConnect.Services;
 /// <summary>
 /// Tracks active SignalR connections per user (supports multiple tabs).
 /// </summary>
-public class ConnectionManager
+public class ConnectionManager : IConnectionManager
 {
     private readonly ConcurrentDictionary<int, HashSet<string>> _connections = new();
 

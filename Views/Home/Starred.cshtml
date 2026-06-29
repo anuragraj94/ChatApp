@@ -1,0 +1,30 @@
+@model List<ChatConnect.Models.Message>
+@{
+    ViewData["Title"] = "Starred";
+}
+
+<h3 class="mb-3">⭐ Starred messages</h3>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">No starred messages yet. Tap ⭐ on a message to save it here.</div>
+}
+else
+{
+    <div class="list-group">
+        @foreach (var m in Model)
+        {
+            <div class="list-group-item">
+                @if (m.MessageType == "text")
+                {
+                    <span>@m.Text</span>
+                }
+                else
+                {
+                    <em>[@m.MessageType] @m.AttachmentName</em>
+                }
+                <small class="text-muted d-block">@m.SentAt.ToLocalTime().ToString("g")</small>
+            </div>
+        }
+    </div>
+}

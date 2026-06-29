@@ -14,12 +14,19 @@
                 <span class="presence-dot @(Model.OtherUser.IsOnline ? "online" : "offline")" id="otherPresence"></span>
                 <strong>@Model.OtherUser.Email</strong>
                 <small id="otherStatus" class="ms-1">@(Model.OtherUser.IsOnline ? "Online" : "Offline")</small>
+                <small id="typingIndicator" class="ms-1 fst-italic d-none">typing…</small>
             </div>
             <div>
                 <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-light me-1">Back</a>
+                <button id="btnSearch" class="btn btn-sm btn-light">🔍</button>
+                <button id="btnBlock" class="btn btn-sm btn-outline-light">Block</button>
                 <button id="btnCall" class="btn btn-sm btn-success">Call</button>
                 <button id="btnVideoCall" class="btn btn-sm btn-primary">Video</button>
             </div>
+        </div>
+
+        <div id="searchBar" class="p-2 border-bottom d-none">
+            <input id="searchInput" class="form-control form-control-sm" placeholder="Search this conversation..." aria-label="Search this conversation" autocomplete="off" />
         </div>
 
         <div class="card-body chat-body" id="messages">
@@ -31,9 +38,14 @@
                 }
                 else
                 {
-                    <div class="msg @(m.SenderId == Model.CurrentUser.Id ? "mine" : "theirs")">
+                    var mine = m.SenderId == Model.CurrentUser.Id;
+                    <div class="msg @(mine ? "mine" : "theirs")" data-id="@m.Id">
                         <div class="bubble">
-                            @if (m.MessageType == "image" && m.AttachmentUrl != null)
+                            @if (m.IsDeleted)
+                            {
+                                <span class="fst-italic text-muted">🚫 Message deleted</span>
+                            }
+                            else if (m.MessageType == "image" && m.AttachmentUrl != null)
                             {
                                 <a href="@m.AttachmentUrl" target="_blank"><img src="@m.AttachmentUrl" class="att-img" alt="" /></a>
                             }
@@ -47,9 +59,34 @@
                             }
                             else
                             {
-                                @m.Text
+                                @if (!string.IsNullOrEmpty(m.ReplyPreview))
+                                {
+                                    <div class="reply-quote">@m.ReplyPreview</div>
+                                }
+                                <span class="text">@m.Text</span>
+                            }
+                            @if (m.IsEdited && !m.IsDeleted)
+                            {
+                                <span class="edited">(edited)</span>
                             }
                             <span class="time">@m.SentAt.ToLocalTime().ToString("t")</span>
+                            @if (mine && !m.IsDeleted)
+                            {
+                                <span class="ticks@(m.IsRead ? " read" : "")">@(m.IsRead ? "✓✓" : "✓")</span>
+                            }
+                            @if (!m.IsDeleted)
+                            {
+                                <span class="msg-actions">
+                                    <a href="#" class="reply-msg">↩</a>
+                                    <a href="#" class="react-msg">😊</a>
+                                    @if (mine)
+                                    {
+                                        <a href="#" class="edit-msg">✎</a>
+                                        <a href="#" class="del-msg">🗑</a>
+                                    }
+                                </span>
+                                <div class="reactions"></div>
+                            }
                         </div>
                     </div>
                 }
@@ -58,6 +95,10 @@
 
         <div class="card-footer">
             @Html.AntiForgeryToken()
+            <div id="replyBar" class="d-none d-flex justify-content-between align-items-center small bg-light rounded px-2 py-1 mb-1">
+                <span>Replying to: <em id="replyText"></em></span>
+                <button type="button" id="cancelReply" class="btn-close" aria-label="Cancel reply"></button>
+            </div>
             <form id="msgForm" class="d-flex gap-2 align-items-center">
                 <div class="dropdown">
                     <button type="button" class="btn btn-light" data-bs-toggle="dropdown">📎</button>
@@ -66,10 +107,13 @@
                         <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#contactModal">Contact</a></li>
                     </ul>
                 </div>
-                <input type="file" id="fileInput" class="d-none" />
-                <input id="msgInput" class="form-control" placeholder="Type a message..." autocomplete="off" autofocus />
+                <input type="file" id="fileInput" class="d-none" aria-label="Attach a file" />
+                <button type="button" id="btnEmoji" class="btn btn-light" aria-label="Emoji">😊</button>
+                <button type="button" id="btnMic" class="btn btn-light" aria-label="Record voice">🎙️</button>
+                <input id="msgInput" class="form-control" placeholder="Type a message..." aria-label="Type a message" autocomplete="off" autofocus />
                 <button class="btn text-white" style="background-color:#075E54;" type="submit">Send</button>
             </form>
+            <div id="emojiPalette" class="emoji-palette d-none"></div>
         </div>
     </div>
 </div>
@@ -83,7 +127,7 @@
                 @foreach (var c in contacts)
                 {
                     <button type="button" class="list-group-item list-group-item-action share-contact"
-                            data-name="@c.Email" data-email="@c.Email">@c.Email</button>
+                            data-id="@c.Id" data-name="@c.Email" data-email="@c.Email">@c.Email</button>
                 }
             </div>
         </div>
@@ -109,7 +153,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content text-center">
             <div class="modal-body">
-                <h5 id="callPeer"></h5>
+                <h5 id="callPeer">Call</h5>
                 <p id="callState" class="text-muted">Ringing...</p>
                 <div id="videoArea" class="d-none position-relative mb-2">
                     <video id="remoteVideo" autoplay playsinline class="w-100 rounded bg-dark"></video>

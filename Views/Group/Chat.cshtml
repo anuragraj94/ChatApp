@@ -14,8 +14,17 @@
                 <span class="badge bg-light text-dark me-2">G</span>
                 <strong>@Model.Group.Name</strong>
                 <small class="ms-1">@Model.Members.Count members</small>
+                <small id="typingIndicator" class="ms-1 fst-italic d-none"></small>
             </div>
-            <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-light">Back</a>
+            <div>
+                <button id="btnSearch" class="btn btn-sm btn-light me-1">🔍</button>
+                <button class="btn btn-sm btn-light me-1" data-bs-toggle="modal" data-bs-target="#membersModal">Members</button>
+                <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-light">Back</a>
+            </div>
+        </div>
+
+        <div id="searchBar" class="p-2 border-bottom d-none">
+            <input id="searchInput" class="form-control form-control-sm" placeholder="Search this conversation..." aria-label="Search this conversation" autocomplete="off" />
         </div>
 
         <div class="card-body chat-body" id="messages">
@@ -23,10 +32,14 @@
             {
                 var mine = m.SenderId == Model.CurrentUserId;
                 var sender = emails.TryGetValue(m.SenderId, out var e) ? e : "Unknown";
-                <div class="msg @(mine ? "mine" : "theirs")">
+                <div class="msg @(mine ? "mine" : "theirs")" data-id="@m.Id">
                     <div class="bubble">
                         @if (!mine) { <span class="sender">@sender</span> }
-                        @if (m.MessageType == "image" && m.AttachmentUrl != null)
+                        @if (m.IsDeleted)
+                        {
+                            <span class="fst-italic text-muted">🚫 Message deleted</span>
+                        }
+                        else if (m.MessageType == "image" && m.AttachmentUrl != null)
                         {
                             <a href="@m.AttachmentUrl" target="_blank"><img src="@m.AttachmentUrl" class="att-img" alt="" /></a>
                         }
@@ -40,9 +53,14 @@
                         }
                         else
                         {
-                            @m.Text
+                            <span class="text">@m.Text</span>
                         }
+                        @if (m.IsEdited && !m.IsDeleted) { <span class="edited">(edited)</span> }
                         <span class="time">@m.SentAt.ToLocalTime().ToString("t")</span>
+                        @if (mine && !m.IsDeleted)
+                        {
+                            <span class="msg-actions"><a href="#" class="edit-msg">✎</a><a href="#" class="del-msg">🗑</a></span>
+                        }
                     </div>
                 </div>
             }
@@ -58,8 +76,8 @@
                         <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#contactModal">Contact</a></li>
                     </ul>
                 </div>
-                <input type="file" id="fileInput" class="d-none" />
-                <input id="msgInput" class="form-control" placeholder="Message the group..." autocomplete="off" autofocus />
+                <input type="file" id="fileInput" class="d-none" aria-label="Attach a file" />
+                <input id="msgInput" class="form-control" placeholder="Message the group..." aria-label="Message the group" autocomplete="off" autofocus />
                 <button class="btn text-white" style="background-color:#075E54;" type="submit">Send</button>
             </form>
         </div>
@@ -76,6 +94,53 @@
                     <button type="button" class="list-group-item list-group-item-action share-contact"
                             data-name="@u.Email" data-email="@u.Email">@u.Email</button>
                 }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="membersModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">@Model.Members.Count members</h5></div>
+            <div class="modal-body">
+                <ul class="list-group mb-3">
+                    @foreach (var u in Model.Members)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span><span class="presence-dot @(u.IsOnline ? "online" : "offline")"></span> @u.Email @(u.Id == Model.Group.CreatorId ? "(admin)" : "")</span>
+                            @if (Model.IsAdmin && u.Id != Model.CurrentUserId)
+                            {
+                                <form asp-action="RemoveMember" method="post" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@Model.Group.Id" />
+                                    <input type="hidden" name="userId" value="@u.Id" />
+                                    <button class="btn btn-sm btn-outline-danger">Remove</button>
+                                </form>
+                            }
+                        </li>
+                    }
+                </ul>
+                @if (Model.IsAdmin && Model.AvailableUsers.Any())
+                {
+                    <form asp-action="AddMembers" method="post" class="mb-3">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Group.Id" />
+                        <label class="form-label small mb-1">Add members</label>
+                        <select name="memberIds" class="form-select mb-2" multiple aria-label="Add members">
+                            @foreach (var u in Model.AvailableUsers)
+                            {
+                                <option value="@u.Id">@u.Email</option>
+                            }
+                        </select>
+                        <button class="btn btn-sm btn-success">Add members</button>
+                    </form>
+                }
+                <form asp-action="Leave" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Group.Id" />
+                    <button class="btn btn-sm btn-outline-danger">Leave group</button>
+                </form>
             </div>
         </div>
     </div>

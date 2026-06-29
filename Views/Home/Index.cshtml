@@ -6,6 +6,11 @@
 <h3 class="mb-3">Contacts</h3>
 <p class="text-muted">Signed in as <strong>@ViewBag.CurrentEmail</strong></p>
 
+<div class="mb-3">
+    <input id="globalSearch" class="form-control" placeholder="Search all messages..." aria-label="Search all messages" autocomplete="off" />
+    <div id="searchResults" class="list-group mt-1 d-none"></div>
+</div>
+
 @{ var groups = ViewBag.Groups as List<ChatConnect.Models.Group> ?? new(); }
 <div class="d-flex justify-content-between align-items-center mb-2">
     <h5 class="mb-0">Groups</h5>
@@ -41,14 +46,28 @@ else
         <a asp-controller="Chat" asp-action="Index" asp-route-id="@u.Id"
            class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
            data-user-id="@u.Id">
-            <span>
-                <span class="presence-dot @(u.IsOnline ? "online" : "offline")"></span>
-                @u.Email
+            <span class="d-flex align-items-center gap-2">
+                @if (!string.IsNullOrEmpty(u.AvatarUrl))
+                {
+                    <img src="@u.AvatarUrl" class="list-avatar" alt="" />
+                }
+                else
+                {
+                    <span class="avatar">@(string.IsNullOrEmpty(u.DisplayName) ? "?" : u.DisplayName[0].ToString().ToUpper())</span>
+                }
+                <span>
+                    <span class="presence-dot @(u.IsOnline ? "online" : "offline")"></span>
+                    @u.Email
+                    @if (!string.IsNullOrEmpty(u.LastMessagePreview))
+                    {
+                        <br /><small class="text-muted preview">@(u.LastMessagePreview!.Length > 40 ? u.LastMessagePreview[..40] + "…" : u.LastMessagePreview)</small>
+                    }
+                </span>
             </span>
             <small class="text-muted status-text">
                 @(u.IsOnline ? "Online" : $"Last seen {u.LastSeen.ToLocalTime():g}")
             </small>
-            <span class="badge bg-success rounded-pill ms-2 d-none unread-badge">0</span>
+            <span class="badge bg-success rounded-pill ms-2 unread-badge @(u.UnreadCount > 0 ? "" : "d-none")">@u.UnreadCount</span>
         </a>
     }
 </div>
@@ -58,10 +77,19 @@ else
         const connection = new signalR.HubConnectionBuilder().withUrl("/chatHub").withAutomaticReconnect().build();
         if ("Notification" in window && Notification.permission === "default") {
             Notification.requestPermission();
+            document.addEventListener("click", () => Notification.requestPermission(), { once: true });
         }
         function notify(title, body) {
             if ("Notification" in window && Notification.permission === "granted") {
                 new Notification(title, { body });
+            } else {
+                let host = document.getElementById("toastHost");
+                if (!host) { host = document.createElement("div"); host.id = "toastHost"; document.body.appendChild(host); }
+                const el = document.createElement("div");
+                el.className = "app-toast";
+                el.textContent = title + (body ? ": " + body : "");
+                host.appendChild(el);
+                setTimeout(() => el.remove(), 4000);
             }
         }
         connection.on("PresenceUpdated", (userId, isOnline, lastSeen) => {
@@ -84,5 +112,27 @@ else
             }
         });
         connection.start().catch(console.error);
+
+        // Global message search
+        const gs = document.getElementById("globalSearch");
+        const results = document.getElementById("searchResults");
+        let t;
+        gs.addEventListener("input", () => {
+            clearTimeout(t);
+            const term = gs.value.trim();
+            if (term.length < 2) { results.classList.add("d-none"); results.innerHTML = ""; return; }
+            t = setTimeout(async () => {
+                const r = await fetch(`/Home/Search?term=${encodeURIComponent(term)}`);
+                const rows = await r.json();
+                if (!rows.length) { results.innerHTML = '<div class="list-group-item small text-muted">No matches</div>'; }
+                else {
+                    results.innerHTML = rows.map(m =>
+                        `<a class="list-group-item list-group-item-action small" href="/Chat/Index/${m.otherId}">`+
+                        `<strong>${m.mine ? "You" : "Them"}:</strong> ${m.text.replace(/[<>&]/g, "")} `+
+                        `<span class="text-muted">${new Date(m.sentAt).toLocaleString()}</span></a>`).join("");
+                }
+                results.classList.remove("d-none");
+            }, 250);
+        });
     </script>
 }

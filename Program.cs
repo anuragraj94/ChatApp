@@ -33,11 +33,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddAuthorization();
 
 // App services
-builder.Services.AddScoped<AuthService>();
-builder.Services.AddScoped<ChatService>();
-builder.Services.AddScoped<CallService>();
-builder.Services.AddScoped<GroupService>();
-builder.Services.AddSingleton<ConnectionManager>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IChatService, ChatService>();
+builder.Services.AddScoped<ICallService, CallService>();
+builder.Services.AddScoped<IGroupService, GroupService>();
+builder.Services.AddSingleton<IConnectionManager, ConnectionManager>();
 
 var app = builder.Build();
 

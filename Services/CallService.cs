@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ChatConnect.Services;
 
-public class CallService
+public class CallService : ICallService
 {
     private readonly AppDbContext _db;
 

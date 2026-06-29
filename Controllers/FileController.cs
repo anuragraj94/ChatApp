@@ -11,7 +11,8 @@ public class FileController : Controller
     private static readonly HashSet<string> AllowedExt = new(StringComparer.OrdinalIgnoreCase)
     {
         ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
-        ".txt", ".csv", ".zip", ".png", ".jpg", ".jpeg", ".gif", ".webp"
+        ".txt", ".csv", ".zip", ".png", ".jpg", ".jpeg", ".gif", ".webp",
+        ".webm", ".mp3", ".ogg", ".wav", ".m4a"
     };
 
     private readonly IWebHostEnvironment _env;
@@ -49,11 +50,12 @@ public class FileController : Controller
 
         var displayName = Path.GetFileName(file.FileName);
         var isImage = ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp";
+        var isAudio = ext is ".webm" or ".mp3" or ".ogg" or ".wav" or ".m4a";
         return Ok(new
         {
             url = $"/uploads/{safeName}",
             name = displayName,
-            type = isImage ? "image" : "file"
+            type = isImage ? "image" : isAudio ? "voice" : "file"
         });
     }
 }
