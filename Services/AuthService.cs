@@ -1,0 +1,61 @@
+using ChatConnect.Data;
+using ChatConnect.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace ChatConnect.Services;
+
+public class AuthService
+{
+    private readonly AppDbContext _db;
+
+    public AuthService(AppDbContext db) => _db = db;
+
+    /// <summary>
+    /// Finds an existing user by email or creates one automatically.
+    /// </summary>
+    public async Task<User> GetOrCreateUserAsync(string email)
+    {
+        email = email.Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email);
+        if (user == null)
+        {
+            user = new User
+            {
+                Email = email,
+                CreatedAt = DateTime.UtcNow,
+                LastSeen = DateTime.UtcNow,
+                IsOnline = false
+            };
+            _db.Users.Add(user);
+            await _db.SaveChangesAsync();
+        }
+        return user;
+    }
+
+    public Task<User?> GetByIdAsync(int id) =>
+        _db.Users.FirstOrDefaultAsync(u => u.Id == id);
+
+    public async Task<List<UserListItem>> GetOtherUsersAsync(int currentUserId)
+    {
+        return await _db.Users
+            .Where(u => u.Id != currentUserId)
+            .OrderBy(u => u.Email)
+            .Select(u => new UserListItem
+            {
+                Id = u.Id,
+                Email = u.Email,
+                IsOnline = u.IsOnline,
+                LastSeen = u.LastSeen
+            })
+            .ToListAsync();
+    }
+
+    public async Task SetPresenceAsync(int userId, bool isOnline)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null) return;
+        user.IsOnline = isOnline;
+        user.LastSeen = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+    }
+}

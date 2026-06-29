@@ -1,0 +1,38 @@
+@model ChatConnect.Models.CreateGroupViewModel
+@{
+    ViewData["Title"] = "New Group";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h4 class="mb-3">Create Group</h4>
+                <div asp-validation-summary="All" class="text-danger"></div>
+                <form asp-controller="Group" asp-action="Create" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label class="form-label">Group name</label>
+                        <input asp-for="Name" class="form-control" placeholder="My group" autofocus />
+                    </div>
+                    <label class="form-label">Members</label>
+                    @if (!Model.AvailableUsers.Any())
+                    {
+                        <p class="text-muted">No other users available yet.</p>
+                    }
+                    <div class="list-group mb-3">
+                        @foreach (var u in Model.AvailableUsers)
+                        {
+                            <label class="list-group-item">
+                                <input type="checkbox" name="MemberIds" value="@u.Id" class="form-check-input me-2" />
+                                @u.Email
+                            </label>
+                        }
+                    </div>
+                    <button type="submit" class="btn text-white" style="background-color:#075E54;">Create</button>
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-light">Cancel</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

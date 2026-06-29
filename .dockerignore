@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+.vscode/
+**/wwwroot/uploads/*
+.git/
+.gitignore
+*.user
+Dockerfile
+.dockerignore

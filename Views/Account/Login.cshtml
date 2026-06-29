@@ -1,0 +1,25 @@
+@model ChatConnect.Models.LoginViewModel
+@{
+    ViewData["Title"] = "Login";
+    Layout = "_Layout";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-5">
+        <div class="card shadow-sm mt-5">
+            <div class="card-body text-center">
+                <h2 class="mb-1" style="color:#075E54;">ChatConnect</h2>
+                <p class="text-muted">Sign in with your email — no password needed.</p>
+                <form asp-controller="Account" asp-action="Login" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3 text-start">
+                        <label class="form-label">Email</label>
+                        <input asp-for="Email" class="form-control" placeholder="you@example.com" autofocus />
+                        <span asp-validation-for="Email" class="text-danger"></span>
+                    </div>
+                    <button type="submit" class="btn w-100 text-white" style="background-color:#075E54;">Login</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

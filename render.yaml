@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: chatconnect
+    runtime: docker
+    plan: free
+    healthCheckPath: /Account/Login
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production

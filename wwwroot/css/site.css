@@ -1,0 +1,51 @@
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+html {
+  position: relative;
+  min-height: 100%;
+}
+
+body {
+  margin-bottom: 60px;
+}
+
+.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+  color: var(--bs-secondary-color);
+  text-align: end;
+}
+
+.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+  text-align: start;
+}
+/* ---- ChatConnect ---- */
+.presence-dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+.presence-dot.online { background:#25D366; }
+.presence-dot.offline { background:#9e9e9e; }
+.chat-card { height: calc(100vh - 180px); display:flex; flex-direction:column; }
+.chat-body { flex:1; overflow-y:auto; background:#ECE5DD; }
+.msg { display:flex; margin:6px 0; }
+.msg.mine { justify-content:flex-end; }
+.msg .bubble { max-width:70%; padding:8px 12px; border-radius:10px; position:relative; box-shadow:0 1px 1px rgba(0,0,0,.1); word-wrap:break-word; }
+.msg.mine .bubble { background:#DCF8C6; }
+.msg.theirs .bubble { background:#fff; }
+.msg .time { display:block; font-size:.7rem; color:#888; text-align:right; margin-top:2px; }
+.local-video { position:absolute; width:90px; bottom:8px; right:8px; }
+#remoteVideo { max-height:50vh; }
+.msg.system { justify-content:center; }
+.sys-chip { background:#d9eef7; color:#444; font-size:.78rem; padding:4px 10px; border-radius:12px; box-shadow:0 1px 1px rgba(0,0,0,.08); }
+.sender { display:block; font-size:.72rem; font-weight:600; color:#075E54; }
+.att-img { max-width:220px; max-height:220px; border-radius:8px; display:block; }
+.att-file { display:inline-block; text-decoration:none; font-weight:600; }
+.att-contact { background:rgba(0,0,0,.05); padding:6px 8px; border-radius:8px; }

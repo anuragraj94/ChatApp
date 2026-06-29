@@ -1,0 +1,27 @@
+@model ChatConnect.Models.User
+@{
+    ViewData["Title"] = "Profile";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h4 class="mb-3">My Profile</h4>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Email</dt>
+                    <dd class="col-sm-8">@Model.Email</dd>
+                    <dt class="col-sm-4">Status</dt>
+                    <dd class="col-sm-8">
+                        <span class="presence-dot @(Model.IsOnline ? "online" : "offline")"></span>
+                        @(Model.IsOnline ? "Online" : "Offline")
+                    </dd>
+                    <dt class="col-sm-4">Last Seen</dt>
+                    <dd class="col-sm-8">@Model.LastSeen.ToLocalTime().ToString("g")</dd>
+                    <dt class="col-sm-4">Member Since</dt>
+                    <dd class="col-sm-8">@Model.CreatedAt.ToLocalTime().ToString("g")</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
